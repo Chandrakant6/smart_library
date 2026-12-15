@@ -1,0 +1,61 @@
+id,title,author,subjects,description,audience,available,checkouts,series
+1,The Thursday Murder Club,Richard Osman,Mystery fiction;Cozy mysteries;Retirees,Residents of a retirement village meet weekly to study cold cases until a real killing lands on their doorstep.,adult,1,174,Thursday Murder Club
+2,A Man Called Ove,Fredrik Backman,Humorous fiction;Widowers;Neighbors,A grumpy widower's orderly life is upended by a lively new family next door.,adult,1,686,
+3,Project Hail Mary,Andy Weir,Science fiction;Space flight;Survival,"A lone astronaut wakes with no memory aboard a ship and must save Earth, with an unlikely ally.",adult,0,94,
+4,The Martian,Andy Weir,Science fiction;Mars (Planet);Survival,An astronaut stranded on Mars uses science and humor to stay alive until rescue.,adult,2,116,
+5,Gone Girl,Gillian Flynn,Psychological thrillers;Marriage;Missing persons,A wife vanishes on her anniversary and suspicion falls on her husband as dark secrets surface.,adult,1,616,
+6,The Girl with the Dragon Tattoo,Stieg Larsson,Thrillers;Journalists;Sweden,A disgraced journalist and a brilliant hacker investigate a decades-old disappearance in a wealthy family.,adult,0,539,Millennium
+7,Pride and Prejudice,Jane Austen,Romance;Regency;Social classes,"Elizabeth Bennet and Mr. Darcy clash over pride, class, and first impressions in Regency England.",adult,0,58,
+8,Where the Crawdads Sing,Delia Owens,Coming of age;Southern fiction;Murder trials,A girl raised alone in the marsh becomes the suspect in a local man's death.,adult,0,464,
+9,The Hobbit,J.R.R. Tolkien,Fantasy;Dragons;Quests,A comfort-loving hobbit is swept into a dwarves' quest to reclaim treasure from a dragon.,teen,1,91,Middle-earth
+10,Dune,Frank Herbert,Science fiction;Desert planets;Political intrigue,A young noble's family takes control of a desert planet that holds the universe's most valuable resource.,adult,0,112,Dune
+11,The Name of the Wind,Patrick Rothfuss,Fantasy;Magic;Schools,"A legendary figure recounts his youth, his music, and his studies at a university of magic.",adult,2,454,Kingkiller Chronicle
+12,Circe,Madeline Miller,Fantasy;Greek mythology;Witches,The overlooked daughter of a Titan finds her power in exile and crosses paths with famous heroes.,adult,0,866,
+13,The Seven Husbands of Evelyn Hugo,Taylor Jenkins Reid,Historical fiction;Hollywood;Secrets,"An aging film star finally tells a young journalist the truth about her glamorous, scandalous life.",adult,2,146,
+14,Big Little Lies,Liane Moriarty,Domestic fiction;Suburban life;Murder,School-gate rivalries and secrets among three mothers build toward a death at a trivia night.,adult,0,665,
+15,The Hunger Games,Suzanne Collins,Dystopian fiction;Survival;Teenage girls,A teenager volunteers for a televised fight to the death to save her sister.,teen,3,616,Hunger Games
+16,Catching Fire,Suzanne Collins,Dystopian fiction;Survival;Rebellion,"After her victory, the champion becomes a symbol of rebellion and is forced back into the arena.",teen,0,610,Hunger Games
+17,Divergent,Veronica Roth,Dystopian fiction;Teenagers;Social groups,"In a society split into factions, a girl who fits none of them uncovers a looming conspiracy.",teen,2,426,Divergent
+18,The Fault in Our Stars,John Green,Young adult fiction;Cancer;Love stories,Two teenagers meet in a cancer support group and fall in love while facing hard questions.,teen,0,246,
+19,The Lightning Thief,Rick Riordan,Fantasy;Greek mythology;Camps,A boy learns he is the son of a Greek god and must prevent a war among the gods.,children,0,590,Percy Jackson
+20,Harry Potter and the Sorcerer's Stone,J.K. Rowling,Fantasy;Wizards;Boarding schools,An orphan discovers he is a wizard and begins at a school of magic where danger waits.,children,0,316,Harry Potter
+21,Charlotte's Web,E.B. White,Animals;Friendship;Farm life,A clever spider saves a young pig from slaughter by weaving words into her web.,children,1,167,
+22,Matilda,Roald Dahl,Humorous stories;Gifted children;Schools,A brilliant girl with a hidden talent stands up to her neglectful parents and a tyrannical headmistress.,children,2,140,
+23,Diary of a Wimpy Kid,Jeff Kinney,Humorous stories;Middle school;Diaries,A middle schooler records his awkward attempts to become popular in a illustrated journal.,children,2,335,Wimpy Kid
+24,Wonder,R.J. Palacio,Facial differences;Schools;Kindness,A boy with a facial difference starts fifth grade and changes how his classmates see kindness.,children,2,855,
+25,The Very Hungry Caterpillar,Eric Carle,Caterpillars;Counting;Picture books,A tiny caterpillar eats his way through a week of food before becoming a butterfly.,children,3,205,
+26,Where the Wild Things Are,Maurice Sendak,Imagination;Monsters;Picture books,A boy sent to bed sails to an island of wild creatures and becomes their king.,children,0,615,
+27,Goodnight Moon,Margaret Wise Brown,Bedtime;Picture books;Rhyming stories,A bunny says goodnight to every object in a quiet green room.,children,2,674,
+28,Dog Man,Dav Pilkey,Graphic novels;Humor;Dogs,A police officer and his dog are merged into one crime-fighting hero in this comic adventure.,children,0,401,Dog Man
+29,Sapiens,Yuval Noah Harari,Human evolution;World history;Civilization,"A sweeping history of how humans came to dominate the planet, from foragers to the modern age.",adult,0,580,
+30,Educated,Tara Westover,Memoirs;Education;Survivalists,A woman raised off the grid by survivalist parents teaches herself enough to reach university.,adult,3,84,
+31,Atomic Habits,James Clear,Habit;Self-improvement;Behavior change,Practical advice on how tiny daily changes compound into major improvements.,adult,2,81,
+32,Born a Crime,Trevor Noah,Memoirs;Apartheid;South Africa,A comedian recalls growing up mixed-race in South Africa under and after apartheid.,adult,2,230,
+33,The Immortal Life of Henrietta Lacks,Rebecca Skloot,Medical ethics;Cell culture;African American women,The story of a woman whose cells transformed medicine and the family who never knew.,adult,1,716,
+34,Cosmos,Carl Sagan,Astronomy;Universe;Science history,A tour of the universe and humanity's long effort to understand its place within it.,adult,2,457,
+35,A Brief History of Time,Stephen Hawking,Cosmology;Black holes;Physics,"An accessible explanation of the Big Bang, black holes, and the nature of time.",adult,1,496,
+36,Salt Fat Acid Heat,Samin Nosrat,Cooking;Cookbooks;Flavor,"A guide to the four elements of good cooking, with recipes and illustrations.",adult,2,484,
+37,Braiding Sweetgrass,Robin Wall Kimmerer,Botany;Indigenous peoples;Nature,A botanist weaves Indigenous wisdom and scientific knowledge into essays on our bond with plants.,adult,1,326,
+38,The Wright Brothers,David McCullough,Aeronautics;Biography;Inventors,The story of two bicycle makers from Ohio who achieved powered flight.,adult,0,833,
+39,Quiet,Susan Cain,Introverts;Personality;Psychology,An argument for the strengths of introverts in a culture that rewards talkers.,adult,0,735,
+40,"Thinking, Fast and Slow",Daniel Kahneman,Decision making;Cognitive psychology;Behavioral economics,"How two modes of thought shape our judgments, and where they lead us astray.",adult,0,103,
+41,The Midnight Library,Matt Haig,Fantasy;Alternative histories;Regret,"Between life and death, a woman explores lives she might have lived had she chosen differently.",adult,2,327,
+42,Klara and the Sun,Kazuo Ishiguro,Science fiction;Artificial intelligence;Friendship,A solar-powered robot companion observes the humans around her with devoted attention.,adult,2,526,
+43,Piranesi,Susanna Clarke,Fantasy;Labyrinths;Mystery,"A man lives in an endless house of statues and tides, until strangers begin to unsettle his world.",adult,1,766,
+44,The Silent Patient,Alex Michaelides,Psychological thrillers;Psychotherapists;Murder,"A painter stops speaking after shooting her husband, and a therapist becomes obsessed with her case.",adult,1,314,
+45,Murder on the Orient Express,Agatha Christie,Mystery fiction;Detectives;Trains,A famous detective investigates a killing aboard a snowbound luxury train.,adult,2,94,Hercule Poirot
+46,And Then There Were None,Agatha Christie,Mystery fiction;Islands;Murder,Ten strangers on an isolated island are picked off one by one.,adult,0,544,
+47,The Hound of the Baskervilles,Arthur Conan Doyle,Mystery fiction;Detectives;Moors,Holmes and Watson probe a family curse and a spectral hound on the Devon moors.,adult,1,188,Sherlock Holmes
+48,Outlander,Diana Gabaldon,Historical romance;Time travel;Scotland,A WWII nurse is flung back to 18th-century Scotland and torn between two men and two eras.,adult,1,175,Outlander
+49,The Rosie Project,Graeme Simsion,Romantic comedy;Autism spectrum;Genetics,A socially awkward professor designs a questionnaire to find a wife and meets someone who defies it.,adult,1,451,Don Tillman
+50,Beach Read,Emily Henry,Romance;Authors;Writer's block,Two rival writers swap genres for a summer and discover more than inspiration.,adult,0,704,
+51,Anxious People,Fredrik Backman,Humorous fiction;Hostages;Apartments,A failed bank robber takes a group of apartment viewers hostage in this tender comedy.,adult,0,802,
+52,Lessons in Chemistry,Bonnie Garmus,Historical fiction;Women chemists;Television cooking,A 1960s chemist is pushed into hosting a cooking show and treats it like science class.,adult,2,606,
+53,The Light Between Oceans,M.L. Stedman,Historical fiction;Lighthouses;Moral dilemmas,"A lighthouse keeper and his wife keep a baby who washes ashore, with painful consequences.",adult,1,368,
+54,Station Eleven,Emily St. John Mandel,Post-apocalyptic fiction;Pandemics;Actors,A traveling troupe performs Shakespeare in the aftermath of a civilization-ending flu.,adult,3,378,
+55,Ready Player One,Ernest Cline,Science fiction;Virtual reality;Video games,"In a grim future, a teenager hunts for a hidden prize inside a vast online world.",adult,2,528,
+56,The Three-Body Problem,Liu Cixin,Science fiction;First contact;China,A secret military project and a strange virtual game lead to contact with an alien civilization.,adult,2,836,Remembrance of Earth's Past
+57,The Giver,Lois Lowry,Dystopian fiction;Memory;Utopias,"In a seemingly perfect community, a boy receives the memories of a past the others have lost.",teen,1,90,The Giver Quartet
+58,The Dragonet Prophecy,Tui T. Sutherland,Fantasy;Dragons;Prophecies,Five young dragons raised in secret are meant to end a long war between dragon tribes.,children,0,296,Wings of Fire
+59,The Hate U Give,Angie Thomas,Police brutality;Racism;Young adult fiction,A teenager who witnesses a friend's shooting must decide whether to speak out.,teen,1,733,
+60,Heartstopper,Alice Oseman,Graphic novels;Gay teenagers;Friendship,Two boys at a British school become friends and slowly discover something more.,teen,3,86,Heartstopper
