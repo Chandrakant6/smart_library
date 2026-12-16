@@ -9,77 +9,80 @@
     --bg: #faf8f5; --surface: #ffffff; --text: #1f2430; --muted: #6a7080;
     --border: #e4dfd6; --accent: #2f5d50; --accent-text: #ffffff;
     --ok-bg: #e3f2e8; --ok-text: #1d6b3a; --wait-bg: #fbeed6; --wait-text: #8a5a0b;
-    --tag-bg: #eee9df;
+    --bad-bg: #fbe0dd; --bad-text: #a3281d; --tag-bg: #eee9df;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #16191f; --surface: #1f232b; --text: #eceef2; --muted: #9aa1b0;
       --border: #313744; --accent: #6fb39d; --accent-text: #10201b;
       --ok-bg: #1b3326; --ok-text: #7fd39e; --wait-bg: #3a2d12; --wait-text: #f0c673;
-      --tag-bg: #2a303b;
+      --bad-bg: #44201d; --bad-text: #f2a39b; --tag-bg: #2a303b;
     }
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; line-height: 1.5;
-  }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; line-height: 1.5; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 20px 20px 64px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; font-family: system-ui, sans-serif; }
+  .brand { font-weight: 700; letter-spacing: .02em; color: var(--accent); }
+  .userbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .9rem; }
+  .userbar .who { color: var(--muted); }
   h1 { font-size: 2rem; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0 0 24px; font-family: system-ui, sans-serif; }
-  form { display: flex; gap: 8px; flex-wrap: wrap; }
-  input[type=search], select {
-    font: 1rem system-ui, sans-serif; padding: 12px 14px; border-radius: 10px;
-    border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  }
+  form.search { display: flex; gap: 8px; flex-wrap: wrap; }
+  input, select { font: 1rem system-ui, sans-serif; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
   input[type=search] { flex: 1 1 280px; }
-  button {
-    font: 600 0.95rem system-ui, sans-serif; cursor: pointer; border-radius: 10px;
-    padding: 12px 18px; border: 1px solid var(--accent);
-    background: var(--accent); color: var(--accent-text);
-  }
+  button { font: 600 0.95rem system-ui, sans-serif; cursor: pointer; border-radius: 10px; padding: 12px 18px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text); }
   button.ghost { background: transparent; color: var(--accent); }
-  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 14px 0 6px; font-family: system-ui, sans-serif; font-size: 0.9rem; }
+  button.small { padding: 7px 12px; font-size: .85rem; }
+  button:disabled { opacity: .6; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 14px 0 6px; font-family: system-ui, sans-serif; font-size: .9rem; }
   .filters label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-  .filters select { padding: 8px 10px; font-size: 0.9rem; }
-  .examples { font-family: system-ui, sans-serif; font-size: 0.85rem; color: var(--muted); margin: 6px 0 0; }
+  .filters select { padding: 8px 10px; font-size: .9rem; }
+  .filters input[type=checkbox] { padding: 0; }
+  .examples { font-family: system-ui, sans-serif; font-size: .85rem; color: var(--muted); margin: 6px 0 0; }
   .examples a { color: var(--accent); cursor: pointer; text-decoration: underline; margin-right: 10px; }
   .headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 12px; }
   .headrow h2 { margin: 0; font-size: 1.25rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-  .card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-    padding: 16px; display: flex; flex-direction: column; gap: 8px;
-  }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
   .card h3 { margin: 0; font-size: 1.05rem; line-height: 1.3; }
-  .author { color: var(--muted); font: 0.9rem system-ui, sans-serif; }
-  .badges { display: flex; gap: 6px; flex-wrap: wrap; font: 0.75rem system-ui, sans-serif; }
+  .author { color: var(--muted); font: .9rem system-ui, sans-serif; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; font: .75rem system-ui, sans-serif; }
   .badge { padding: 3px 9px; border-radius: 99px; background: var(--tag-bg); color: var(--muted); }
   .badge.ok { background: var(--ok-bg); color: var(--ok-text); font-weight: 600; }
   .badge.wait { background: var(--wait-bg); color: var(--wait-text); font-weight: 600; }
-  .why { font: italic 0.85rem system-ui, sans-serif; color: var(--muted); }
-  .card button { padding: 8px 12px; font-size: 0.85rem; }
-  .card button:disabled { opacity: 0.6; cursor: default; }
+  .badge.bad { background: var(--bad-bg); color: var(--bad-text); font-weight: 600; }
+  .why { font: italic .85rem system-ui, sans-serif; color: var(--muted); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
-  #toast {
-    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
-    background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 10px;
-    font: 0.9rem system-ui, sans-serif; opacity: 0; pointer-events: none;
-    transition: opacity .2s, transform .2s; max-width: 90vw;
-  }
-  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .card button { padding: 8px 12px; font-size: .85rem; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .list h3 { margin: 18px 0 2px; font-size: 1.05rem; }
+  .row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .row .t { font-weight: 600; }
+  .row .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
   .msg { padding: 28px; text-align: center; color: var(--muted); font-family: system-ui, sans-serif; }
-  .msg.err { color: #b3261e; }
+  .msg.err { color: var(--bad-text); }
   .sr { position: absolute; left: -9999px; }
+  dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); padding: 24px; width: min(380px, 92vw); font-family: system-ui, sans-serif; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h2 { margin: 0 0 14px; font-family: Georgia, serif; }
+  dialog label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 10px; }
+  dialog input { width: 100%; margin-top: 4px; }
+  .autherr { color: var(--bad-text); min-height: 1.2em; font-size: .85rem; margin: 0 0 8px; }
+  .switch { font-size: .85rem; margin: 12px 0 0; }
+  .switch a { color: var(--accent); }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 10px; font: .9rem system-ui, sans-serif; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: 90vw; z-index: 10; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="topbar"><div class="brand">&#128214; Library</div><div id="userbar" class="userbar"></div></div>
   <h1>Find your next read</h1>
   <p class="sub">Describe what you're in the mood for, or pick a book you loved.</p>
 
-  <form id="searchForm" role="search">
+  <form id="searchForm" class="search" role="search">
     <label class="sr" for="q">Search</label>
     <input id="q" type="search" placeholder="e.g. a cozy mystery set in Scotland" autocomplete="off">
     <button type="submit">Search</button>
@@ -92,15 +95,11 @@
   </p>
 
   <div class="filters">
-    <label>Branch
-      <select id="branch"></select>
-    </label>
+    <label>Branch <select id="branch"><option value="">Any branch</option></select></label>
     <label>Audience
       <select id="audience">
-        <option value="">Everyone</option>
-        <option value="children">Children</option>
-        <option value="teen">Teen</option>
-        <option value="adult">Adult</option>
+        <option value="">Everyone</option><option value="children">Children</option>
+        <option value="teen">Teen</option><option value="adult">Adult</option>
       </select>
     </label>
     <label><input type="checkbox" id="onlyAvail"> Available now only</label>
@@ -108,64 +107,146 @@
 
   <div class="headrow">
     <h2 id="heading">Browse the collection</h2>
-    <button class="ghost" id="backBtn" type="button" hidden>&larr; Back</button>
+    <button class="ghost small" id="backBtn" type="button" hidden>&larr; Back</button>
   </div>
   <div id="results" class="grid" aria-live="polite"></div>
-  <p class="examples" style="margin-top:28px"><a id="resetDemo" href="#">Reset demo availability</a></p>
 </div>
+
+<dialog id="authDlg">
+  <form id="authForm" novalidate>
+    <h2 id="authTitle">Log in</h2>
+    <label id="nameRow">Name <input id="aName" autocomplete="name"></label>
+    <label>Email <input id="aEmail" type="email" autocomplete="email"></label>
+    <label>Password <input id="aPass" type="password" autocomplete="current-password"></label>
+    <p id="authErr" class="autherr" role="alert"></p>
+    <div class="actions">
+      <button type="submit" id="authSubmit">Log in</button>
+      <button type="button" class="ghost" id="authCancel">Cancel</button>
+    </div>
+    <p class="switch"><a href="#" id="authSwitch"></a></p>
+  </form>
+</dialog>
 <div id="toast" role="status"></div>
 
 <script>
   // ---- Settings -------------------------------------------------------
   const API = "";   // same server. If hosting this page elsewhere: "https://your-api-host"
-  const BRANCHES = [["", "Any branch"], ["MAIN", "Main"], ["NORTH", "North"]];
   // ---------------------------------------------------------------------
 
   const $ = (id) => document.getElementById(id);
   const branchSel = $("branch"), audSel = $("audience"), onlyAvail = $("onlyAvail");
-  let view = { type: "browse" };      // browse | search | similar
-  let lastList = [];
-  let history = [];
-
-  BRANCHES.forEach(([v, label]) => {
-    const o = document.createElement("option");
-    o.value = v; o.textContent = label; branchSel.appendChild(o);
-  });
+  let view = { type: "browse" }, lastList = [], history = [];
+  let token = "", me = null, authMode = "login";
+  try { token = localStorage.getItem("lib_token") || ""; } catch (e) {}
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;   // textContent => safe against markup in catalog data
+    if (text !== undefined) n.textContent = text;   // textContent: safe against markup in catalog data
     return n;
+  }
+  const fmt = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+  async function api(path, opts) {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers["Authorization"] = "Bearer " + token;
+    const r = await fetch(API + path, Object.assign({}, opts, { headers }));
+    let data = null;
+    try { data = await r.json(); } catch (e) {}
+    if (!r.ok) {
+      let msg = "Request failed (" + r.status + ")";
+      if (data && typeof data.detail === "string") msg = data.detail;
+      else if (data && Array.isArray(data.detail)) msg = data.detail.map((d) => d.msg).join("; ");
+      if (r.status === 401 && token && !path.startsWith("/auth/login")) clearSession();
+      const err = new Error(msg); err.status = r.status; throw err;
+    }
+    return data;
   }
 
   function params(extra) {
-    const p = new URLSearchParams(extra);
+    const p = new URLSearchParams(extra || {});
     if (branchSel.value) p.set("branch", branchSel.value);
     if (audSel.value) p.set("audience", audSel.value);
     return p.toString();
   }
 
-  async function getJSON(path) {
-    const r = await fetch(API + path);
-    if (!r.ok) throw new Error("Request failed (" + r.status + ")");
-    return r.json();
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3800);
   }
 
-  function showMessage(text, isErr) {
-    const results = $("results");
-    results.replaceChildren(el("div", "msg" + (isErr ? " err" : ""), text));
+  // ---- Session / auth UI ----
+  function setSession(t, user) {
+    token = t; me = user;
+    try { localStorage.setItem("lib_token", t); } catch (e) {}
+    renderUser();
   }
+  function clearSession() {
+    token = ""; me = null;
+    try { localStorage.removeItem("lib_token"); } catch (e) {}
+    renderUser();
+  }
+  function renderUser() {
+    const bar = $("userbar"); bar.replaceChildren();
+    if (me) {
+      bar.appendChild(el("span", "who", "Hi, " + me.name + (me.role === "admin" ? " (librarian)" : "")));
+      const loans = el("button", "ghost small", "My loans"); loans.type = "button";
+      loans.addEventListener("click", () => run({ type: "loans" }, true));
+      const out = el("button", "ghost small", "Log out"); out.type = "button";
+      out.addEventListener("click", logout);
+      bar.append(loans, out);
+    } else {
+      const li = el("button", "ghost small", "Log in"); li.type = "button";
+      li.addEventListener("click", () => openAuth("login"));
+      const re = el("button", "small", "Register"); re.type = "button";
+      re.addEventListener("click", () => openAuth("register"));
+      bar.append(li, re);
+    }
+  }
+  async function logout() {
+    try { await api("/auth/logout", { method: "POST" }); } catch (e) {}
+    clearSession(); toast("Logged out");
+    history = []; run({ type: "browse" }, false);
+  }
+  function openAuth(mode) {
+    authMode = mode;
+    const reg = mode === "register";
+    $("authTitle").textContent = reg ? "Create your account" : "Log in";
+    $("authSubmit").textContent = reg ? "Register" : "Log in";
+    $("nameRow").hidden = !reg;
+    $("aPass").autocomplete = reg ? "new-password" : "current-password";
+    $("authSwitch").textContent = reg ? "Already have an account? Log in" : "New here? Create an account";
+    $("authErr").textContent = "";
+    if (!$("authDlg").open) $("authDlg").showModal();
+  }
+  $("authSwitch").addEventListener("click", (e) => { e.preventDefault(); openAuth(authMode === "login" ? "register" : "login"); });
+  $("authCancel").addEventListener("click", () => $("authDlg").close());
+  $("authForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = { email: $("aEmail").value.trim(), password: $("aPass").value };
+    if (authMode === "register") body.name = $("aName").value.trim();
+    $("authErr").textContent = "";
+    try {
+      const d = await api(authMode === "login" ? "/auth/login" : "/auth/register", { method: "POST", body: JSON.stringify(body) });
+      setSession(d.token, d.user);
+      $("authForm").reset(); $("authDlg").close();
+      toast("Welcome, " + d.user.name);
+      run(view, false);
+    } catch (err) { $("authErr").textContent = err.message; }
+  });
+
+  // ---- Book cards ----
+  function showMessage(text, isErr) { $("results").replaceChildren(el("div", "msg" + (isErr ? " err" : ""), text)); }
 
   function renderCards() {
-    const results = $("results");
     let list = lastList;
     if (onlyAvail.checked) list = list.filter((b) => b.copies_available > 0);
     if (!list.length) {
       showMessage(onlyAvail.checked ? "Nothing available right now. Untick \"Available now only\" to see everything." : "No matches found. Try different words.");
       return;
     }
-    results.replaceChildren(...list.map(card));
+    $("results").replaceChildren(...list.map(card));
   }
 
   function card(b) {
@@ -183,11 +264,9 @@
     if (b.why) c.appendChild(el("div", "why", b.why));
     const actions = el("div", "actions");
     const act = el("button", "", b.state === "borrowed" ? "Borrowed" : b.state === "hold" ? "Hold placed" : ok ? "Borrow" : "Place hold");
-    act.type = "button";
-    act.disabled = !!b.state;
-    act.addEventListener("click", () => borrow(b, c));
-    const more = el("button", "ghost", "More like this");
-    more.type = "button";
+    act.type = "button"; act.disabled = !!b.state;
+    act.addEventListener("click", () => (ok ? borrow(b, c) : hold(b, c)));
+    const more = el("button", "ghost", "More like this"); more.type = "button";
     more.addEventListener("click", () => openSimilar(b, true));
     actions.append(act, more);
     c.appendChild(actions);
@@ -195,55 +274,106 @@
   }
 
   async function borrow(b, node) {
+    if (!me) { openAuth("login"); toast("Please log in to borrow books."); return; }
     try {
-      const r = await fetch(API + "/borrow/" + encodeURIComponent(b.id) + "?" + params({}), { method: "POST" });
-      if (!r.ok) throw new Error("status " + r.status);
-      const d = await r.json();
-      b.copies_available = d.copies_available;
-      b.state = d.action === "borrowed" ? "borrowed" : "hold";
-      b.holdPos = d.hold_position;
-      node.replaceWith(card(b));
-      toast(d.message);
-    } catch (e) {
-      toast("Something went wrong: " + e.message);
+      const d = await api("/loans", { method: "POST", body: JSON.stringify({ book_id: b.id, branch: branchSel.value }) });
+      b.state = "borrowed"; b.copies_available = Math.max(0, b.copies_available - 1);
+      node.replaceWith(card(b)); toast(d.message);
+    } catch (err) { if (err.status === 401) openAuth("login"); toast(err.message); }
+  }
+  async function hold(b, node) {
+    if (!me) { openAuth("login"); toast("Please log in to place a hold."); return; }
+    try {
+      const d = await api("/holds", { method: "POST", body: JSON.stringify({ book_id: b.id }) });
+      b.state = "hold"; b.holdPos = d.position;
+      node.replaceWith(card(b)); toast(d.message);
+    } catch (err) { if (err.status === 401) openAuth("login"); toast(err.message); }
+  }
+
+  // ---- My loans view ----
+  function loanRow(l, kind) {
+    const row = el("div", "row"), left = el("div");
+    left.appendChild(el("div", "t", l.title));
+    left.appendChild(el("div", "author", l.author));
+    const meta = el("div", "meta badges");
+    if (kind === "active") {
+      meta.appendChild(el("span", "badge " + (l.overdue ? "bad" : "ok"),
+        l.overdue ? "Overdue by " + l.days_overdue + " day" + (l.days_overdue === 1 ? "" : "s") : "Due " + fmt(l.due_at)));
+      meta.appendChild(el("span", "badge", l.branch));
+    } else if (kind === "history") {
+      meta.appendChild(el("span", "badge", "Returned " + fmt(l.returned_at)));
+    } else {
+      meta.appendChild(el("span", "badge " + (l.ready ? "ok" : "wait"), l.ready ? "Ready to borrow" : "#" + l.position + " in queue"));
     }
+    left.appendChild(meta); row.appendChild(left);
+    if (kind === "active") {
+      const b = el("button", "small", "Return"); b.type = "button";
+      b.addEventListener("click", async () => {
+        try { await api("/loans/" + l.id + "/return", { method: "POST" }); toast("Returned \u201C" + l.title + "\u201D"); run(view, false); }
+        catch (err) { toast(err.message); }
+      });
+      row.appendChild(b);
+    } else if (kind === "hold") {
+      const box = el("div", "actions");
+      if (l.ready) {
+        const g = el("button", "small", "Borrow"); g.type = "button";
+        g.addEventListener("click", async () => {
+          try { const d = await api("/loans", { method: "POST", body: JSON.stringify({ book_id: l.book_id }) }); toast(d.message); run(view, false); }
+          catch (err) { toast(err.message); }
+        });
+        box.appendChild(g);
+      }
+      const x = el("button", "ghost small", "Cancel hold"); x.type = "button";
+      x.addEventListener("click", async () => {
+        try { await api("/holds/" + l.id, { method: "DELETE" }); toast("Hold cancelled"); run(view, false); }
+        catch (err) { toast(err.message); }
+      });
+      box.appendChild(x); row.appendChild(box);
+    }
+    return row;
+  }
+  function section(box, title, items, kind, empty) {
+    box.appendChild(el("h3", "", title));
+    if (!items.length) { box.appendChild(el("div", "author", empty)); return; }
+    items.forEach((i) => box.appendChild(loanRow(i, kind)));
+  }
+  async function loadLoans() {
+    const [active, holds, hist] = await Promise.all([
+      api("/loans/me?status=active"), api("/holds/me"), api("/loans/me?status=history")]);
+    const box = $("results"); box.replaceChildren();
+    section(box, "On loan (" + active.length + ")", active, "active", "Nothing borrowed right now.");
+    section(box, "Your holds", holds, "hold", "No holds.");
+    section(box, "Reading history", hist, "history", "No returned books yet.");
   }
 
-  let toastTimer;
-  function toast(msg) {
-    const t = $("toast");
-    t.textContent = msg;
-    t.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 3500);
-  }
-
-  function setHeading(text, canGoBack) {
-    $("heading").textContent = text;
-    $("backBtn").hidden = !canGoBack;
-  }
+  // ---- Views ----
+  function setHeading(text, canGoBack) { $("heading").textContent = text; $("backBtn").hidden = !canGoBack; }
 
   async function run(v, pushHistory) {
+    if (v.type === "loans" && !me) { openAuth("login"); return; }
     if (pushHistory && view) history.push(view);
     view = v;
-    showMessage("Loading…");
+    $("results").className = v.type === "loans" ? "list" : "grid";
+    showMessage("Loading\u2026");
     try {
       if (v.type === "browse") {
         setHeading("Browse the collection", false);
-        lastList = await getJSON("/books?" + params({ limit: 60 }));
+        lastList = await api("/books?" + params({ limit: 60 }));
       } else if (v.type === "search") {
         setHeading("Results for \u201C" + v.q + "\u201D", true);
-        lastList = await getJSON("/search?" + params({ q: v.q, k: 12 }));
-      } else {
+        lastList = await api("/search?" + params({ q: v.q, k: 12 }));
+      } else if (v.type === "similar") {
         setHeading("Because you liked " + v.title, true);
-        lastList = await getJSON("/similar/" + encodeURIComponent(v.id) + "?" + params({ k: 12 }));
+        lastList = await api("/similar/" + encodeURIComponent(v.id) + "?" + params({ k: 12 }));
+      } else {
+        setHeading("My loans & holds", true);
+        await loadLoans(); return;
       }
       renderCards();
     } catch (e) {
-      showMessage("Couldn't reach the recommendation service. Is it running? (" + e.message + ")", true);
+      showMessage(e.status ? e.message : "Couldn't reach the recommendation service. Is it running? (" + e.message + ")", true);
     }
   }
-
   function openSimilar(b, push) { run({ type: "similar", id: b.id, title: b.title }, push); }
 
   $("searchForm").addEventListener("submit", (e) => {
@@ -251,31 +381,25 @@
     const q = $("q").value.trim();
     if (q) run({ type: "search", q }, true);
   });
-
-  document.querySelectorAll(".examples a").forEach((a) =>
-    a.addEventListener("click", () => {
-      $("q").value = a.dataset.q;
-      run({ type: "search", q: a.dataset.q }, true);
-    }));
-
-  $("backBtn").addEventListener("click", () => {
-    const prev = history.pop() || { type: "browse" };
-    run(prev, false);
-  });
-
-  // Filters re-run the current view
+  document.querySelectorAll(".examples a").forEach((a) => a.addEventListener("click", () => {
+    $("q").value = a.dataset.q; run({ type: "search", q: a.dataset.q }, true);
+  }));
+  $("backBtn").addEventListener("click", () => run(history.pop() || { type: "browse" }, false));
   branchSel.addEventListener("change", () => run(view, false));
   audSel.addEventListener("change", () => run(view, false));
-  onlyAvail.addEventListener("change", renderCards);
+  onlyAvail.addEventListener("change", () => { if (view.type !== "loans") renderCards(); });
 
-  $("resetDemo").addEventListener("click", async (e) => {
-    e.preventDefault();
-    await fetch(API + "/demo/reset", { method: "POST" });
-    toast("Demo availability reset");
-    run(view, false);
-  });
-
-  run({ type: "browse" }, false);
+  // ---- Start ----
+  (async function start() {
+    try {
+      (await api("/branches")).forEach((b) => {
+        const o = el("option", "", b); o.value = b; branchSel.appendChild(o);
+      });
+    } catch (e) {}
+    if (token) { try { me = await api("/auth/me"); } catch (e) { clearSession(); } }
+    renderUser();
+    run({ type: "browse" }, false);
+  })();
 </script>
 </body>
 </html>

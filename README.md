@@ -1,43 +1,76 @@
 # Smart Library Recommender
 
-A small, fast book recommendation service for a library catalog. It finds similar books and answers natural-language searches ("a cozy mystery set in Scotland"), and it knows what is on the shelf at each branch.
+A library management system with an AI book recommender, built with **FastAPI + SQLite**.
 
-It uses text embeddings of each book's title, subjects, and description, so it needs **no patron data** and works for brand-new books immediately.
+Students can register, search, borrow and return books, place holds, and see their reading history. The recommender finds similar books and answers natural-language searches ("a cozy mystery set in Scotland"), ranking copies that are on the shelf first. Librarians can see overdue loans.
 
-## Features
+The recommender uses text embeddings of each book's title, subjects and description, so it works for brand-new books and needs no patron data.
 
-- **More like this:** similar books, blended from embedding similarity, shared subject headings, audience match, and a small popularity nudge
-- **Natural-language search** over the whole collection
-- **Availability-aware:** copies on the shelf rank above checked-out titles
-- **Branch filter**, **audience filter** (children / teen / adult), and "available now only"
-- **Variety rules:** at most 2 books per author, and the source book's own series is skipped
-- **"Why this?" labels** that show shared subjects
-- **Demo borrowing:** Borrow / Place hold buttons with live availability updates
-- **Single-page frontend** served by the API itself
+## Status
+
+| Area | Status |
+|---|---|
+| Student registration / login | Done |
+| Search (semantic), browse, book details, filters | Done |
+| Issue / return with due dates and loan limit | Done |
+| Holds (reservation queue) | Done |
+| Reading history | Done (API + "My loans" page) |
+| Overdue tracking | Done (librarian API) |
+| Content-based recommendations | Done |
+| Ratings and reviews, favourites / wishlist | Planned |
+| Admin web panel (add/edit/delete books, manage students, dashboard, popular books) | Planned |
+| Collaborative filtering + hybrid recommender | Planned |
 
 ## Project layout
 
 | File | Purpose |
 |---|---|
-| `main.py` | FastAPI service: embeddings, scoring, filters, endpoints |
-| `index.html` | Search page (served at `/`) |
-| `borrowing.py` | Demo Borrow / Hold module (in-memory, no ILS) |
-| `catalog.csv` | Book data (60-book sample included) |
-| `availability.csv` | Copies per branch (optional) |
-| `requirements.txt` | Python dependencies |
+| `main.py` | App entry: recommender, search, browse, serves the page |
+| `auth.py` | Registration, login, logout, role checks |
+| `library.py` | Book details, issue / return, holds, overdue list |
+| `db.py` | SQLite schema, first-run seeding, shared queries |
+| `security.py` | Password hashing and token helpers |
+| `index.html` | Single-page frontend (served at `/`) |
+| `catalog.csv`, `availability.csv` | Seed data (60-book sample) |
+| `make_sample.py` | Regenerates the sample CSVs |
+| `marc_to_csv.py` | Converts a MARC export from any ILS into `catalog.csv` |
 
 ## Quick start
 
-Requires Python 3.9+ and internet access on first run (the embedding model, about 100-130 MB, is downloaded once).
+Requires Python 3.9+ and internet access on first run (the embedding model, about 100-130 MB, downloads once).
 
 ```bash
 pip install -r requirements.txt
+export ADMIN_PASSWORD='choose-a-strong-password'   # optional; otherwise one is generated and printed
 uvicorn main:app --reload
 ```
 
-Open http://localhost:8000. Interactive API docs are at http://localhost:8000/docs.
+Open http://localhost:8000. API docs are at http://localhost:8000/docs.
 
-The first start embeds the catalog and caches the vectors in `embeddings_<model>.npy`, so later starts are fast. The cache refreshes automatically when the number of books changes. If you edit existing descriptions without adding or removing books, delete the cache file to force a re-embed.
+On the **first start** the app:
+1. creates `library.db` and imports `catalog.csv` and `availability.csv`,
+2. creates the librarian account (`admin@library.local` by default; the generated password is printed once in the console),
+3. embeds the catalog and caches the vectors in `embeddings_<model>.npz` (re-computed automatically if book text changes).
+
+To start over, stop the server and delete `library.db`.
+
+### Demo data
+
+With the sample files, books marked as having 0 copies are seeded as "on loan" to a **Demo Reader** account (some of them overdue), so holds and the overdue list have something to show. Disable with `SEED_DEMO_LOANS=0` (before the first start). Real deployments should start with `SEED_DEMO_LOANS=0`.
+
+## Accounts and roles
+
+- **Student:** anyone can register at the page. Can search, borrow, return, hold.
+- **Librarian (admin):** created on first start. Can view all active and overdue loans and return any loan.
+
+Passwords are hashed with PBKDF2-SHA256. Sessions are random bearer tokens (7 days); only a hash of each token is stored. Repeated failed logins for an email are throttled.
+
+## Borrowing rules
+
+- Loan period: 14 days (`LOAN_DAYS`); limit: 5 books at a time per student (`MAX_LOANS`).
+- Availability = copies owned at the branch minus loans not yet returned.
+- If nothing is available, a student can place a **hold**. Copies that come back go to the front of the queue first: someone not in the queue can't take a copy that the waiting patrons should get.
+- Issuing is done in a locked transaction so two people can't take the last copy.
 
 ## Using your own catalog
 
@@ -46,15 +79,13 @@ The first start embeds the catalog and caches the vectors in `embeddings_<model>
 | Column | Required | Notes |
 |---|---|---|
 | `id` | yes | Unique per book |
-| `title`, `author` | yes | |
-| `subjects` | yes | Separate headings with `;` |
-| `description` | yes | The more text, the better the matches |
-| `audience` | no | `children`, `teen`, or `adult` |
-| `available` | no | Total copies on the shelf now (used when no branch is chosen) |
-| `checkouts` | no | Lifetime checkouts, used for the popularity nudge |
+| `title`, `author`, `subjects`, `description` | yes | Separate subjects with `;`. More text gives better matches |
+| `audience` | no | `children`, `teen` or `adult` |
 | `series` | no | Used to avoid recommending the same series |
+| `checkouts` | no | Past checkout count (feeds the popularity nudge) |
+| `available` | no | Copies when there is no `availability.csv` (single branch `MAIN`) |
 
-### `availability.csv` (optional, enables branch filtering)
+### `availability.csv` (optional)
 
 ```
 id,branch,copies
@@ -62,32 +93,40 @@ id,branch,copies
 1,NORTH,0
 ```
 
-`id` must match `catalog.csv`. Branch codes must match the options in `index.html` (see `BRANCHES`). Matching ignores case but not spelling.
+One row per book and branch. Branch codes are stored in upper case. Every book gets at least one copy.
 
-## API
+### From an ILS export
 
-| Endpoint | Description |
-|---|---|
-| `GET /` | The search page |
-| `GET /books?limit=24&offset=0&branch=&audience=` | Browse the catalog |
-| `GET /similar/{id}?k=10&branch=&audience=` | Books similar to one book |
-| `GET /search?q=...&k=10&branch=&audience=` | Natural-language search |
-| `POST /borrow/{id}?branch=` | Demo borrow, or hold if no copy is available |
-| `POST /demo/reset` | Restore original demo availability |
-| `GET /health` | Status and book count |
+```bash
+pip install pymarc pandas
+python marc_to_csv.py export.mrc catalog.csv
+```
 
-Result fields: `id`, `title`, `author`, `audience`, `copies_available`, `status`, `why`, `score`.
+Delete `library.db` afterwards so the new catalog is imported. (The seed files are only read when the database is empty.)
+
+## API summary
+
+Public: `GET /`, `/books`, `/books/{id}`, `/similar/{id}`, `/search`, `/branches`, `/health`
+
+Auth: `POST /auth/register`, `/auth/login`, `/auth/logout`, `GET /auth/me`
+
+Student (Bearer token): `POST /loans`, `POST /loans/{id}/return`, `GET /loans/me?status=active|history|all`, `POST /holds`, `GET /holds/me`, `DELETE /holds/{id}`
+
+Librarian: `GET /admin/loans?status=overdue|active|all`
+
+Send the token as `Authorization: Bearer <token>`. Full details and a try-it-out UI are at `/docs`.
 
 ## Configuration
-
-Environment variables:
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `MODEL_NAME` | `BAAI/bge-small-en-v1.5` | Any model from fastembed's supported list |
-| `CATALOG_PATH` | `catalog.csv` next to `main.py` | |
-| `AVAIL_PATH` | `availability.csv` next to `main.py` | |
-| `CACHE_PATH` | `embeddings_<model>.npy` | |
+| `DB_PATH` | `library.db` next to `main.py` | SQLite file |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | `admin@library.local`, generated | First-run librarian account |
+| `LOAN_DAYS`, `MAX_LOANS` | `14`, `5` | Borrowing rules |
+| `SEED_DEMO_LOANS` | `1` | Seed demo loans for 0-copy rows (first run only) |
+| `CORS_ORIGINS` | `*` | Comma-separated allowed origins; restrict in production |
+| `CATALOG_PATH`, `AVAIL_PATH`, `CACHE_PATH` | next to `main.py` | File locations |
 
 List the models your fastembed version supports:
 
@@ -95,56 +134,29 @@ List the models your fastembed version supports:
 python -c "from fastembed import TextEmbedding; print([m['model'] for m in TextEmbedding.list_supported_models()])"
 ```
 
-Examples: `BAAI/bge-base-en-v1.5` (higher quality, slower), `sentence-transformers/all-MiniLM-L6-v2` (small and fast).
+## Tuning the recommender
 
-## Tuning
-
-At the top of `main.py`:
-
-| Setting | Effect |
-|---|---|
-| `W_EMB` | Weight of text similarity (themes and tone) |
-| `W_SUBJ` | Weight of shared subject headings |
-| `W_AUD` | Bonus for matching audience |
-| `W_POP` | Popularity nudge from checkouts |
-| `AVAILABLE_BONUS` | How strongly on-shelf items outrank checked-out ones |
-| `MAX_PER_AUTHOR` | Variety cap |
-
-Change one value at a time and re-test the same 10-15 books you know well. Having a librarian review sample results is the most effective quality check.
-
-## Demo borrowing
-
-`borrowing.py` simulates circulation: **Borrow** lowers the copy count at the chosen branch, and **Place hold** adds to an in-memory queue. Search and recommendations reflect changes immediately. Events are appended to `borrow_log.csv` (time, book, branch, action) with no patron information.
-
-It is a demo only:
-
-- No login, due dates, or returns
-- State is lost on restart (use "Reset demo availability" in the page, or `POST /demo/reset`, between demos)
-- It does not connect to your ILS
-
+At the top of `main.py`: `W_EMB` (text similarity), `W_SUBJ` (shared subjects), `W_AUD` (audience match), `W_POP` (popularity), `AVAILABLE_BONUS` (on-shelf first), `MAX_PER_AUTHOR`. Change one at a time and re-test the same 10-15 books you know well.
 
 ## Before going live
 
-- Restrict CORS in `main.py`: replace `allow_origins=["*"]` with your catalog's domain
-- Remove the demo borrowing hook (the last two lines of `main.py`) or replace it with a real ILS integration
-- Refresh availability from your ILS on a schedule (for example nightly) and restart the service, or add a refresh job
-- Run behind a production server, for example `uvicorn main:app --host 0.0.0.0 --port 8000` behind nginx
-- Keep personalization opt-in and aggregate, in line with library privacy norms
+- Set `ADMIN_PASSWORD`, `SEED_DEMO_LOANS=0`, and `CORS_ORIGINS` to your domain
+- Serve over HTTPS (tokens are sent in a header)
+- Back up `library.db` regularly
+- If you add or edit books directly in the database, restart the server (the recommender loads books at startup)
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Model "not supported" error | Check the exact name (for example `sentence-transformers/all-MiniLM-L6-v2`, with the "s") against the supported-model list command above |
-| Every book unavailable when a branch is selected | `availability.csv` was not found or its `id` / `branch` values don't match. Check that the file sits next to `main.py` and the branch codes match the dropdown |
-| Results look the same after changing the model or data | Delete the `embeddings_*.npy` cache file |
-| Page shows "Couldn't reach the recommendation service" | The server isn't running, or `API` in `index.html` points to the wrong host |
-| Poor matches for some books | Those books likely have missing or very short descriptions. Add more text or genre tags |
+| Model "not supported" | Check the exact name (`sentence-transformers/all-MiniLM-L6-v2`, with the "s") against the supported-model list |
+| Lost the generated admin password | Delete `library.db` to start over, or set `ADMIN_PASSWORD` first |
+| Changed the catalog but nothing changed | The CSVs are only imported into an empty database. Delete `library.db` |
+| Everything unavailable at one branch | Branch codes in `availability.csv` must match what you select; they are stored in upper case |
+| "Couldn't reach the recommendation service" | The server isn't running, or `API` in `index.html` points to the wrong host |
 
-## Roadmap ideas
+## Next steps
 
-- Anonymous "patrons also borrowed" signal from circulation data
-- Staff picks and curated lists as small score boosts
-- Grouping print, ebook, and audiobook editions into one work
-- Click and checkout logging to tune weights with real data
-- Real holds and checkouts through your ILS
+1. Ratings, reviews and a wishlist
+2. Admin web panel: book CRUD, student management, dashboard, popular books
+3. Collaborative filtering and a hybrid recommender using loans and ratings, evaluated with precision@k on held-out borrowings

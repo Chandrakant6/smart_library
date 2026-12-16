@@ -1,5 +1,6 @@
 __pycache__/
 .venv/
 
-*.npy
+*.np*
 borrow_log.csv
+*.db
