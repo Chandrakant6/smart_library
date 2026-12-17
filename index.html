@@ -64,11 +64,24 @@
   .msg { padding: 28px; text-align: center; color: var(--muted); font-family: system-ui, sans-serif; }
   .msg.err { color: var(--bad-text); }
   .sr { position: absolute; left: -9999px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; font-family: system-ui, sans-serif; }
+  .tab { background: transparent; color: var(--muted); border-color: var(--border); padding: 7px 14px; font-size: .88rem; }
+  .tab.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px; margin-bottom: 8px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-family: system-ui, sans-serif; }
+  .stat .num { font-size: 1.5rem; font-weight: 700; line-height: 1.15; }
+  .stat .lbl { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+  .toolbar input { flex: 1 1 220px; padding: 9px 12px; font-size: .9rem; }
+  button.danger { background: transparent; color: var(--bad-text); border-color: var(--bad-text); }
   dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); padding: 24px; width: min(380px, 92vw); font-family: system-ui, sans-serif; }
+  dialog.wide { width: min(560px, 94vw); }
   dialog::backdrop { background: rgba(0,0,0,.45); }
   dialog h2 { margin: 0 0 14px; font-family: Georgia, serif; }
   dialog label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 10px; }
-  dialog input { width: 100%; margin-top: 4px; }
+  dialog input, dialog select, dialog textarea { width: 100%; margin-top: 4px; font: .95rem system-ui, sans-serif; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  dialog textarea { min-height: 76px; resize: vertical; }
+  .formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
   .autherr { color: var(--bad-text); min-height: 1.2em; font-size: .85rem; margin: 0 0 8px; }
   .switch { font-size: .85rem; margin: 12px 0 0; }
   .switch a { color: var(--accent); }
@@ -95,7 +108,6 @@
   </p>
 
   <div class="filters">
-    <label>Branch <select id="branch"><option value="">Any branch</option></select></label>
     <label>Audience
       <select id="audience">
         <option value="">Everyone</option><option value="children">Children</option>
@@ -126,11 +138,37 @@
     <p class="switch"><a href="#" id="authSwitch"></a></p>
   </form>
 </dialog>
+<dialog id="bookDlg" class="wide">
+  <form id="bookForm" novalidate>
+    <h2 id="bookDlgTitle">Add book</h2>
+    <div class="formgrid">
+      <label>Title * <input id="bTitle" required maxlength="300"></label>
+      <label>Author <input id="bAuthor" maxlength="200"></label>
+      <label>Audience
+        <select id="bAudience">
+          <option value="adult">Adult</option>
+          <option value="teen">Teen</option>
+          <option value="children">Children</option>
+        </select>
+      </label>
+      <label>Series <input id="bSeries" maxlength="200"></label>
+      <label>Subjects (separated by ;) <input id="bSubjects" maxlength="500"></label>
+      <label>ISBN <input id="bIsbn" maxlength="40"></label>
+      <label>Copies <input id="bCopies" type="number" min="0" max="1000" value="1" required></label>
+    </div>
+    <label>Description <textarea id="bDesc" maxlength="4000"></textarea></label>
+    <p id="bookErr" class="autherr" role="alert"></p>
+    <div class="actions">
+      <button type="submit" id="bookSubmit">Save</button>
+      <button type="button" class="ghost" id="bookCancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
 <div id="toast" role="status"></div>
 <script>
 const API = "";
 const $ = (id) => document.getElementById(id);
-const branchSel = $("branch"), audSel = $("audience"), onlyAvail = $("onlyAvail");
+const audSel = $("audience"), onlyAvail = $("onlyAvail");
 let view = { type: "browse" }, backTo = null, lastList = [];
 let token = "", me = null, authMode = "login";
 let reqSeq = 0;                       // guards against stale responses overwriting newer views
@@ -164,7 +202,6 @@ async function api(path, opts) {
 // which may not yet be updated when run() builds the URL.
 function params(extra, availableOnly) {
   const p = new URLSearchParams(extra || {});
-  if (branchSel.value) p.set("branch", branchSel.value);
   if (audSel.value) p.set("audience", audSel.value);
   if (availableOnly) p.set("available_only", "1");
   return p.toString();
@@ -183,6 +220,11 @@ function renderUser() {
   const bar = $("userbar"); bar.replaceChildren();
   if (me) {
     bar.appendChild(el("span", "who", "Hi, " + me.name + (me.role === "admin" ? " (librarian)" : "")));
+    if (me.role === "admin") {
+      const adm = el("button", "ghost small", "Admin"); adm.type = "button";
+      adm.addEventListener("click", () => run({ type: "admin", tab: "overview" }, true));
+      bar.appendChild(adm);
+    }
     const loans = el("button", "ghost small", "My loans"); loans.type = "button";
     loans.addEventListener("click", () => run({ type: "loans" }, true));
     const out = el("button", "ghost small", "Log out"); out.type = "button";
@@ -260,7 +302,7 @@ function card(b) {
 async function borrow(b, node) {
   if (!me) { openAuth("login"); toast("Please log in to borrow books."); return; }
   try {
-    const d = await api("/loans", { method: "POST", body: JSON.stringify({ book_id: b.id, branch: branchSel.value }) });
+    const d = await api("/loans", { method: "POST", body: JSON.stringify({ book_id: b.id }) });
     b.state = "borrowed"; b.copies_available = Math.max(0, b.copies_available - 1);
     node.replaceWith(card(b)); toast(d.message);
   } catch (err) { if (err.status === 401) openAuth("login"); toast(err.message); }
@@ -282,7 +324,6 @@ function loanRow(l, kind) {
   if (kind === "active") {
     meta.appendChild(el("span", "badge " + (l.overdue ? "bad" : "ok"),
       l.overdue ? "Overdue by " + l.days_overdue + " day" + (l.days_overdue === 1 ? "" : "s") : "Due " + fmt(l.due_at)));
-    meta.appendChild(el("span", "badge", l.branch));
   } else if (kind === "history") {
     meta.appendChild(el("span", "badge", "Returned " + fmt(l.returned_at)));
   } else {
@@ -320,26 +361,219 @@ function section(box, title, items, kind, empty) {
   if (!items.length) { box.appendChild(el("div", "author", empty)); return; }
   items.forEach((i) => box.appendChild(loanRow(i, kind)));
 }
-async function loadLoans() {
-  const [active, holds, hist] = await Promise.all([
-    api("/loans/me?status=active"), api("/holds/me"), api("/loans/me?status=history")]);
-  const box = $("results"); box.replaceChildren();
-  section(box, "On loan (" + active.length + ")", active, "active", "Nothing borrowed right now.");
-  section(box, "Your holds", holds, "hold", "No holds.");
-  section(box, "Reading history", hist, "history", "No returned books yet.");
-}
 
 function setHeading(text, canGoBack) { $("heading").textContent = text; $("backBtn").hidden = !canGoBack; }
 
+let editingBookId = null;
+function openBookModal(book) {
+  editingBookId = book ? book.id : null;
+  $("bookDlgTitle").textContent = book ? "Edit book" : "Add book";
+  $("bookSubmit").textContent = book ? "Save changes" : "Add book";
+  $("bTitle").value = book ? book.title : "";
+  $("bAuthor").value = book ? book.author : "";
+  $("bAudience").value = book && book.audience ? book.audience : "adult";
+  $("bSeries").value = book ? book.series : "";
+  $("bSubjects").value = book ? book.subjects : "";
+  $("bIsbn").value = book ? book.isbn : "";
+  $("bCopies").value = book ? book.copies : 1;
+  $("bDesc").value = book ? book.description : "";
+  $("bookErr").textContent = "";
+  if (!$("bookDlg").open) $("bookDlg").showModal();
+}
+$("bookCancel").addEventListener("click", () => $("bookDlg").close());
+$("bookForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("bookErr").textContent = "";
+  const copies = parseInt($("bCopies").value, 10);
+  if (isNaN(copies) || copies < 0) { $("bookErr").textContent = "Copy count must be 0 or more."; return; }
+  const body = {
+    title: $("bTitle").value.trim(),
+    author: $("bAuthor").value.trim(),
+    audience: $("bAudience").value,
+    series: $("bSeries").value.trim(),
+    subjects: $("bSubjects").value.trim(),
+    isbn: $("bIsbn").value.trim(),
+    description: $("bDesc").value.trim(),
+    copies,
+  };
+  try {
+    if (editingBookId) {
+      await api("/admin/books/" + encodeURIComponent(editingBookId), { method: "PUT", body: JSON.stringify(body) });
+      toast("Book updated");
+    } else {
+      await api("/admin/books", { method: "POST", body: JSON.stringify(body) });
+      toast("Book added");
+    }
+    $("bookDlg").close();
+    run(view, false);
+  } catch (err) { $("bookErr").textContent = err.message; }
+});
+
+function adminTabs(activeTab) {
+  const bar = el("div", "tabs");
+  [["overview", "Overview"], ["loans", "Loans"], ["books", "Books"], ["students", "Students"]].forEach(([id, label]) => {
+    const b = el("button", "tab" + (activeTab === id ? " active" : ""), label);
+    b.type = "button";
+    b.addEventListener("click", () => run({ type: "admin", tab: id }, false));
+    bar.appendChild(b);
+  });
+  return bar;
+}
+function adminLoanRow(l) {
+  const row = el("div", "row"), left = el("div");
+  left.appendChild(el("div", "t", l.title));
+  left.appendChild(el("div", "author", l.author + " \u00B7 " + l.user_name + " (" + l.user_email + ")"));
+  const meta = el("div", "meta badges");
+  if (l.returned_at) {
+    meta.appendChild(el("span", "badge", "Returned " + fmt(l.returned_at)));
+  } else {
+    meta.appendChild(el("span", "badge " + (l.overdue ? "bad" : "ok"),
+      l.overdue ? "Overdue by " + l.days_overdue + " day" + (l.days_overdue === 1 ? "" : "s") : "Due " + fmt(l.due_at)));
+  }
+  left.appendChild(meta); row.appendChild(left);
+  if (!l.returned_at) {
+    const btn = el("button", "small", "Mark returned"); btn.type = "button";
+    btn.addEventListener("click", async () => {
+      try { await api("/loans/" + l.id + "/return", { method: "POST" }); toast("Returned \u201C" + l.title + "\u201D"); run(view, false); }
+      catch (err) { toast(err.message); }
+    });
+    row.appendChild(btn);
+  }
+  return row;
+}
+function renderAdminOverview(box, sum, overdueList) {
+  const stats = el("div", "stats");
+  [[sum.books, "Books"], [sum.copies, "Total copies"], [sum.active_loans, "Active loans"],
+   [sum.overdue_loans, "Overdue"], [sum.pending_holds, "Pending holds"],
+   [sum.active_students + " / " + sum.students, "Active students"]].forEach(([num, lbl]) => {
+    const s = el("div", "stat");
+    s.appendChild(el("div", "num", String(num)));
+    s.appendChild(el("div", "lbl", lbl));
+    stats.appendChild(s);
+  });
+  box.appendChild(stats);
+
+  box.appendChild(el("h3", "", "Overdue loans (" + overdueList.length + ")"));
+  if (!overdueList.length) {
+    box.appendChild(el("div", "author", "No overdue loans."));
+  } else {
+    overdueList.slice(0, 5).forEach((l) => box.appendChild(adminLoanRow(l)));
+    if (overdueList.length > 5) {
+      const allBtn = el("button", "ghost small", "View all " + overdueList.length + " overdue loans");
+      allBtn.type = "button"; allBtn.style.alignSelf = "flex-start";
+      allBtn.addEventListener("click", () => run({ type: "admin", tab: "loans", status: "overdue" }, false));
+      box.appendChild(allBtn);
+    }
+  }
+
+  box.appendChild(el("h3", "", "Popular books"));
+  if (!sum.popular_books.length) {
+    box.appendChild(el("div", "author", "No books yet."));
+  } else {
+    sum.popular_books.forEach((b) => {
+      const row = el("div", "row"), left = el("div");
+      left.appendChild(el("div", "t", b.title));
+      left.appendChild(el("div", "author", b.author));
+      const meta = el("div", "meta badges");
+      meta.appendChild(el("span", "badge", b.checkouts + " checkouts"));
+      meta.appendChild(el("span", "badge " + (b.available > 0 ? "ok" : "wait"), b.available + " available"));
+      if (b.active_loans > 0) meta.appendChild(el("span", "badge", b.active_loans + " out"));
+      left.appendChild(meta); row.appendChild(left);
+      box.appendChild(row);
+    });
+  }
+}
+function renderAdminLoans(box, status, list) {
+  const bar = el("div", "tabs");
+  [["overdue", "Overdue"], ["active", "Active"], ["all", "All"]].forEach(([st, lbl]) => {
+    const b = el("button", "tab" + (status === st ? " active" : ""), lbl); b.type = "button";
+    b.addEventListener("click", () => run({ type: "admin", tab: "loans", status: st }, false));
+    bar.appendChild(b);
+  });
+  box.appendChild(bar);
+  if (!list.length) { box.appendChild(el("div", "author", "No matching loans.")); return; }
+  list.forEach((l) => box.appendChild(adminLoanRow(l)));
+}
+function renderAdminBooks(box, q, list) {
+  const tb = el("div", "toolbar");
+  const inp = el("input"); inp.type = "search"; inp.placeholder = "Filter by title, author, ISBN or ID..."; inp.value = q || "";
+  const fbtn = el("button", "ghost small", "Filter"); fbtn.type = "button";
+  const doFilter = () => run({ type: "admin", tab: "books", q: inp.value.trim() }, false);
+  fbtn.addEventListener("click", doFilter);
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doFilter(); } });
+  const add = el("button", "small", "+ Add book"); add.type = "button";
+  add.addEventListener("click", () => openBookModal(null));
+  tb.append(inp, fbtn, add);
+  box.appendChild(tb);
+
+  if (!list.length) { box.appendChild(el("div", "author", "No books match that filter.")); return; }
+  list.forEach((b) => {
+    const row = el("div", "row"), left = el("div");
+    left.appendChild(el("div", "t", b.title + " "));
+    left.appendChild(el("div", "author", (b.author || "Unknown author") + " \u00B7 ID " + b.id));
+    const meta = el("div", "meta badges");
+    if (b.audience) meta.appendChild(el("span", "badge", b.audience));
+    meta.appendChild(el("span", "badge " + (b.copies_available > 0 ? "ok" : "wait"),
+      b.copies_available + "/" + b.copies + " available"));
+    if (b.active_loans > 0) meta.appendChild(el("span", "badge", b.active_loans + " on loan"));
+    if (b.pending_holds > 0) meta.appendChild(el("span", "badge wait", b.pending_holds + " holds"));
+    left.appendChild(meta); row.appendChild(left);
+
+    const acts = el("div", "actions");
+    const edit = el("button", "ghost small", "Edit"); edit.type = "button";
+    edit.addEventListener("click", () => openBookModal(b));
+    const del = el("button", "danger small", "Delete"); del.type = "button";
+    del.addEventListener("click", async () => {
+      if (!confirm("Delete \u201C" + b.title + "\u201D?")) return;
+      try {
+        await api("/admin/books/" + encodeURIComponent(b.id), { method: "DELETE" });
+        toast("Deleted \u201C" + b.title + "\u201D");
+        run(view, false);
+      } catch (err) { toast(err.message); }
+    });
+    acts.append(edit, del);
+    row.appendChild(acts);
+    box.appendChild(row);
+  });
+}
+function renderAdminStudents(box, list) {
+  if (!list.length) { box.appendChild(el("div", "author", "No users yet.")); return; }
+  list.forEach((u) => {
+    const row = el("div", "row"), left = el("div");
+    left.appendChild(el("div", "t", u.name));
+    left.appendChild(el("div", "author", u.email));
+    const meta = el("div", "meta badges");
+    meta.appendChild(el("span", "badge", u.role));
+    meta.appendChild(el("span", "badge " + (u.active ? "ok" : "bad"), u.active ? "Active" : "Disabled"));
+    meta.appendChild(el("span", "badge", u.active_loans + " active / " + u.total_loans + " total loans"));
+    if (u.pending_holds > 0) meta.appendChild(el("span", "badge wait", u.pending_holds + " holds"));
+    left.appendChild(meta); row.appendChild(left);
+    if (u.role !== "admin") {
+      const btn = el("button", (u.active ? "danger" : "ghost") + " small", u.active ? "Disable" : "Enable");
+      btn.type = "button";
+      btn.addEventListener("click", async () => {
+        try {
+          await api("/admin/users/" + u.id, { method: "PATCH", body: JSON.stringify({ active: !u.active }) });
+          toast((u.active ? "Disabled " : "Enabled ") + u.name);
+          run(view, false);
+        } catch (err) { toast(err.message); }
+      });
+      row.appendChild(btn);
+    }
+    box.appendChild(row);
+  });
+}
+
 async function run(v, pushBack) {
-  if (v.type === "loans" && !me) { openAuth("login"); return; }
+  if ((v.type === "loans" || v.type === "admin") && !me) { openAuth("login"); return; }
+  if (v.type === "admin" && me.role !== "admin") { toast("Librarian access only."); return; }
   if (pushBack && view) backTo = view;
   view = v;
   const seq = ++reqSeq;
-  const isLoans = v.type === "loans";
-  $("results").className = isLoans ? "list" : "grid";
+  const isList = v.type === "loans" || v.type === "admin";
+  $("results").className = isList ? "list" : "grid";
   showMessage("Loading\u2026");
-  const avail = !isLoans && onlyAvail.checked;
+  const avail = !isList && onlyAvail.checked;
   try {
     if (v.type === "browse") {
       setHeading("Browse the collection", false);
@@ -356,6 +590,21 @@ async function run(v, pushBack) {
       const list = await api("/similar/" + encodeURIComponent(v.id) + "?" + params({ k: 12 }, avail));
       if (seq !== reqSeq) return;
       lastList = list;
+    } else if (v.type === "admin") {
+      const tab = v.tab || "overview";
+      setHeading("Librarian admin", true);
+      let data;
+      if (tab === "overview") data = await Promise.all([api("/admin/summary"), api("/admin/loans?status=overdue")]);
+      else if (tab === "loans") data = await api("/admin/loans?status=" + encodeURIComponent(v.status || "overdue"));
+      else if (tab === "books") data = await api("/admin/books" + (v.q ? "?q=" + encodeURIComponent(v.q) : ""));
+      else data = await api("/admin/users");
+      if (seq !== reqSeq) return;
+      const box = $("results"); box.replaceChildren(adminTabs(tab));
+      if (tab === "overview") renderAdminOverview(box, data[0], data[1]);
+      else if (tab === "loans") renderAdminLoans(box, v.status || "overdue", data);
+      else if (tab === "books") renderAdminBooks(box, v.q || "", data);
+      else renderAdminStudents(box, data);
+      return;
     } else {
       setHeading("My loans & holds", true);
       const snapshot = await Promise.all([
@@ -391,16 +640,10 @@ document.querySelectorAll(".examples a").forEach((a) => a.addEventListener("clic
   $("q").value = a.dataset.q; run({ type: "search", q: a.dataset.q }, true);
 }));
 $("backBtn").addEventListener("click", () => run(backTo || { type: "browse" }, false));
-branchSel.addEventListener("change", () => run(view, false));
-audSel.addEventListener("change", () => run(view, false));
-onlyAvail.addEventListener("change", () => { if (view.type !== "loans") run(view, false); });
+audSel.addEventListener("change", () => { if (view.type !== "loans" && view.type !== "admin") run(view, false); });
+onlyAvail.addEventListener("change", () => { if (view.type !== "loans" && view.type !== "admin") run(view, false); });
 
 (async function start() {
-  try {
-    (await api("/branches")).forEach((b) => {
-      const o = el("option", "", b); o.value = b; branchSel.appendChild(o);
-    });
-  } catch (e) {}
   if (token) { try { me = await api("/auth/me"); } catch (e) { clearSession(); } }
   renderUser();
   run({ type: "browse" }, false);

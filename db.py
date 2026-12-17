@@ -7,8 +7,8 @@ import security
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.getenv("DB_PATH", os.path.join(HERE, "library.db"))
+SQL_CATALOG_PATH = os.getenv("SQL_CATALOG_PATH", os.path.join(HERE, "catalog.sql"))
 CATALOG_PATH = os.getenv("CATALOG_PATH", os.path.join(HERE, "catalog.csv"))
-AVAIL_PATH = os.getenv("AVAIL_PATH", os.path.join(HERE, "availability.csv"))
 LOAN_DAYS = int(os.getenv("LOAN_DAYS", "14"))
 MAX_LOANS = int(os.getenv("MAX_LOANS", "5"))
 SEED_DEMO_LOANS = os.getenv("SEED_DEMO_LOANS", "1") == "1"
@@ -46,22 +46,18 @@ CREATE TABLE IF NOT EXISTS books (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL DEFAULT '',
   subjects TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
   audience TEXT NOT NULL DEFAULT '', series TEXT NOT NULL DEFAULT '',
-  isbn TEXT NOT NULL DEFAULT '', base_checkouts INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS copies (
-  book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-  branch TEXT NOT NULL, total INTEGER NOT NULL DEFAULT 1 CHECK (total >= 0),
-  PRIMARY KEY (book_id, branch)
+  isbn TEXT NOT NULL DEFAULT '', base_checkouts INTEGER NOT NULL DEFAULT 0,
+  copies INTEGER NOT NULL DEFAULT 1 CHECK (copies >= 0)
 );
 CREATE TABLE IF NOT EXISTS loans (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id),
   book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-  branch TEXT NOT NULL, issued_at TEXT NOT NULL, due_at TEXT NOT NULL,
+  issued_at TEXT NOT NULL, due_at TEXT NOT NULL,
   returned_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_loans_user ON loans(user_id);
-CREATE INDEX IF NOT EXISTS idx_loans_open ON loans(book_id, branch) WHERE returned_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_loans_open ON loans(book_id) WHERE returned_at IS NULL;
 CREATE TABLE IF NOT EXISTS holds (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id),
@@ -106,54 +102,40 @@ def init():
 
 
 def _seed(conn):
-    if conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] > 0 or not os.path.exists(CATALOG_PATH):
+    if conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] > 0:
+        return
+    if os.path.exists(SQL_CATALOG_PATH):
+        with open(SQL_CATALOG_PATH, encoding="utf-8") as f:
+            conn.executescript(f.read())
+        _seed_demo_loans(conn)
+        return
+    if not os.path.exists(CATALOG_PATH):
         return
     with open(CATALOG_PATH, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     for r in rows:
-        # MARC exports can leave audience blank; treat unknown as adult so it
-        # never leaks into children's/teen searches.
         aud = (r.get("audience", "") or "").lower().strip() or "adult"
+        copies = max(_int(r.get("copies") or r.get("available")), 1)
         conn.execute(
-            "INSERT OR IGNORE INTO books(id,title,author,subjects,description,audience,series,isbn,base_checkouts)"
-            " VALUES(?,?,?,?,?,?,?,?,?)",
+            "INSERT OR IGNORE INTO books(id,title,author,subjects,description,audience,series,isbn,base_checkouts,copies)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?)",
             (r["id"].strip(), r.get("title", ""), r.get("author", ""), r.get("subjects", ""),
              r.get("description", ""), aud, r.get("series", ""), r.get("isbn", ""),
-             _int(r.get("checkouts"))))
+             _int(r.get("checkouts")), copies))
+    _seed_demo_loans(conn)
 
-    # Availability: explicit CSV rows, else 1 copy at MAIN per book.
-    # A row in availability.csv with copies=0 means "1 copy, currently on loan"
-    # (that's how the demo seeds overdue loans). A catalog row with NO
-    # availability entry and NO `available` column means 1 copy on shelf.
-    avail = {}
-    if os.path.exists(AVAIL_PATH):
-        with open(AVAIL_PATH, newline="", encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                avail[(r["id"].strip(), r["branch"].upper().strip())] = _int(r["copies"])
-    else:
-        for r in rows:
-            bid = r["id"].strip()
-            # MARC output has an `available` column but writes 0 for everything;
-            # only trust it if the catalog actually carries availability data.
-            if "available" in r and r["available"] != "":
-                avail[(bid, "MAIN")] = _int(r["available"])
-            else:
-                avail[(bid, "MAIN")] = 1
-    for r in rows:
-        avail.setdefault((r["id"].strip(), "MAIN"), 1)
 
+def _seed_demo_loans(conn):
+    if not SEED_DEMO_LOANS or conn.execute("SELECT COUNT(*) FROM loans").fetchone()[0] > 0:
+        return
     rng = random.Random(7)
     demo_id = None
-    for (bid, branch), on_shelf in avail.items():
-        conn.execute("INSERT OR REPLACE INTO copies(book_id,branch,total) VALUES(?,?,?)",
-                     (bid, branch, max(on_shelf, 1)))
-        # Only seed a demo loan when the CSV explicitly says 0 (i.e. the data
-        # author meant "this copy is out"), never for MARC's blanket 0s.
-        if on_shelf == 0 and SEED_DEMO_LOANS and os.path.exists(AVAIL_PATH):
+    for r in conn.execute("SELECT id FROM books WHERE copies=1 ORDER BY id").fetchall():
+        if rng.random() < 0.25:
             demo_id = demo_id or _demo_user(conn)
             due = now() + timedelta(days=rng.randint(-6, 12))
-            conn.execute("INSERT INTO loans(user_id,book_id,branch,issued_at,due_at) VALUES(?,?,?,?,?)",
-                         (demo_id, bid, branch, iso(due - timedelta(days=LOAN_DAYS)), iso(due)))
+            conn.execute("INSERT INTO loans(user_id,book_id,issued_at,due_at) VALUES(?,?,?,?)",
+                         (demo_id, r["id"], iso(due - timedelta(days=LOAN_DAYS)), iso(due)))
 
 
 def _demo_user(conn):
@@ -182,20 +164,18 @@ def _ensure_admin(conn):
 
 
 # ---------- shared queries ----------
-def available(conn, book_id=None, branch=None):
-    """Copies available now. int if book_id+branch, dict {(id,branch): n} otherwise."""
-    sql = ("SELECT c.book_id, c.branch, c.total - COUNT(l.id) AS n FROM copies c "
-           "LEFT JOIN loans l ON l.book_id=c.book_id AND l.branch=c.branch AND l.returned_at IS NULL")
+def available(conn, book_id=None):
+    """Copies available now. int if book_id is given, dict {book_id: n} otherwise."""
+    sql = ("SELECT b.id, b.copies - COUNT(l.id) AS n FROM books b "
+           "LEFT JOIN loans l ON l.book_id=b.id AND l.returned_at IS NULL")
     args = []
     if book_id is not None:
-        sql += " WHERE c.book_id=?"; args.append(book_id)
-    if branch:
-        sql += (" AND " if book_id is not None else " WHERE ") + "c.branch=?"; args.append(branch)
-    sql += " GROUP BY c.book_id, c.branch"
+        sql += " WHERE b.id=?"; args.append(book_id)
+    sql += " GROUP BY b.id"
     rows = list(conn.execute(sql, args))
-    if book_id is not None and branch:
+    if book_id is not None:
         return max(rows[0]["n"], 0) if rows else 0
-    return {(r["book_id"], r["branch"]): max(r["n"], 0) for r in rows}
+    return {r["id"]: max(r["n"], 0) for r in rows}
 
 
 def checkout_counts(conn):
