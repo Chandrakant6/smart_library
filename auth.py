@@ -1,19 +1,17 @@
-"""Registration, login and role checks. Sessions are opaque bearer tokens."""
-import re
-import time
+"""Registration, login, logout, session and role checks."""
+import re, time
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
-import db
-import security
+import db, security
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 SESSION_DAYS = 7
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-MAX_FAILS, FAIL_WINDOW = 5, 600          # 5 wrong passwords per 10 minutes per email
+MAX_FAILS, FAIL_WINDOW = 5, 600
 _fails = {}
 
 
@@ -53,7 +51,7 @@ def current_user(authorization: str = Header(default=""), conn=Depends(db.get_db
     row = conn.execute(
         "SELECT u.*, s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?",
         (security.token_hash(token),)).fetchone()
-    if not row or row["expires_at"] < db.iso(db.now()):
+    if not row or db.ts(row["expires_at"]) < db.now():
         raise HTTPException(401, "Session expired. Please log in again.")
     if not row["active"]:
         raise HTTPException(403, "This account has been disabled.")
@@ -68,8 +66,7 @@ def require_admin(user=Depends(current_user)):
 
 @router.post("/register", status_code=201)
 def register(body: RegisterIn, conn=Depends(db.get_db)):
-    email = body.email.strip().lower()
-    name = body.name.strip()
+    email, name = body.email.strip().lower(), body.name.strip()
     if not EMAIL_RE.match(email):
         raise HTTPException(422, "Please enter a valid email address.")
     if not name:

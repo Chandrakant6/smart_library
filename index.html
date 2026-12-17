@@ -127,279 +127,284 @@
   </form>
 </dialog>
 <div id="toast" role="status"></div>
-
 <script>
-  // ---- Settings -------------------------------------------------------
-  const API = "";   // same server. If hosting this page elsewhere: "https://your-api-host"
-  // ---------------------------------------------------------------------
+const API = "";
+const $ = (id) => document.getElementById(id);
+const branchSel = $("branch"), audSel = $("audience"), onlyAvail = $("onlyAvail");
+let view = { type: "browse" }, backTo = null, lastList = [];
+let token = "", me = null, authMode = "login";
+let reqSeq = 0;                       // guards against stale responses overwriting newer views
+try { token = localStorage.getItem("lib_token") || ""; } catch (e) {}
 
-  const $ = (id) => document.getElementById(id);
-  const branchSel = $("branch"), audSel = $("audience"), onlyAvail = $("onlyAvail");
-  let view = { type: "browse" }, lastList = [], history = [];
-  let token = "", me = null, authMode = "login";
-  try { token = localStorage.getItem("lib_token") || ""; } catch (e) {}
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+const fmt = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
-  function el(tag, cls, text) {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;   // textContent: safe against markup in catalog data
-    return n;
+async function api(path, opts) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = "Bearer " + token;
+  const r = await fetch(API + path, Object.assign({}, opts, { headers }));
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    let msg = "Request failed (" + r.status + ")";
+    if (data && typeof data.detail === "string") msg = data.detail;
+    else if (data && Array.isArray(data.detail)) msg = data.detail.map((d) => d.msg).join("; ");
+    if (r.status === 401 && token && !path.startsWith("/auth/login")) clearSession();
+    const err = new Error(msg); err.status = r.status; throw err;
   }
-  const fmt = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return data;
+}
 
-  async function api(path, opts) {
-    const headers = { "Content-Type": "application/json" };
-    if (token) headers["Authorization"] = "Bearer " + token;
-    const r = await fetch(API + path, Object.assign({}, opts, { headers }));
-    let data = null;
-    try { data = await r.json(); } catch (e) {}
-    if (!r.ok) {
-      let msg = "Request failed (" + r.status + ")";
-      if (data && typeof data.detail === "string") msg = data.detail;
-      else if (data && Array.isArray(data.detail)) msg = data.detail.map((d) => d.msg).join("; ");
-      if (r.status === 401 && token && !path.startsWith("/auth/login")) clearSession();
-      const err = new Error(msg); err.status = r.status; throw err;
+// `availableOnly` is passed explicitly so params() doesn't depend on `view`,
+// which may not yet be updated when run() builds the URL.
+function params(extra, availableOnly) {
+  const p = new URLSearchParams(extra || {});
+  if (branchSel.value) p.set("branch", branchSel.value);
+  if (audSel.value) p.set("audience", audSel.value);
+  if (availableOnly) p.set("available_only", "1");
+  return p.toString();
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3800);
+}
+
+function setSession(t, user) { token = t; me = user; try { localStorage.setItem("lib_token", t); } catch (e) {} renderUser(); }
+function clearSession() { token = ""; me = null; try { localStorage.removeItem("lib_token"); } catch (e) {} renderUser(); }
+
+function renderUser() {
+  const bar = $("userbar"); bar.replaceChildren();
+  if (me) {
+    bar.appendChild(el("span", "who", "Hi, " + me.name + (me.role === "admin" ? " (librarian)" : "")));
+    const loans = el("button", "ghost small", "My loans"); loans.type = "button";
+    loans.addEventListener("click", () => run({ type: "loans" }, true));
+    const out = el("button", "ghost small", "Log out"); out.type = "button";
+    out.addEventListener("click", logout);
+    bar.append(loans, out);
+  } else {
+    const li = el("button", "ghost small", "Log in"); li.type = "button";
+    li.addEventListener("click", () => openAuth("login"));
+    const re = el("button", "small", "Register"); re.type = "button";
+    re.addEventListener("click", () => openAuth("register"));
+    bar.append(li, re);
+  }
+}
+
+async function logout() {
+  try { await api("/auth/logout", { method: "POST" }); } catch (e) {}
+  clearSession(); toast("Logged out");
+  backTo = null;                       // don't leave a stale back target to a loans view
+  run({ type: "browse" }, false);
+}
+
+function openAuth(mode) {
+  authMode = mode;
+  const reg = mode === "register";
+  $("authTitle").textContent = reg ? "Create your account" : "Log in";
+  $("authSubmit").textContent = reg ? "Register" : "Log in";
+  $("nameRow").hidden = !reg;
+  $("aPass").autocomplete = reg ? "new-password" : "current-password";
+  $("authSwitch").textContent = reg ? "Already have an account? Log in" : "New here? Create an account";
+  $("authErr").textContent = "";
+  if (!$("authDlg").open) $("authDlg").showModal();
+}
+$("authSwitch").addEventListener("click", (e) => { e.preventDefault(); openAuth(authMode === "login" ? "register" : "login"); });
+$("authCancel").addEventListener("click", () => $("authDlg").close());
+$("authForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = { email: $("aEmail").value.trim(), password: $("aPass").value };
+  if (authMode === "register") body.name = $("aName").value.trim();
+  $("authErr").textContent = "";
+  try {
+    const d = await api(authMode === "login" ? "/auth/login" : "/auth/register", { method: "POST", body: JSON.stringify(body) });
+    setSession(d.token, d.user);
+    $("authForm").reset(); $("authDlg").close();
+    toast("Welcome, " + d.user.name); run(view, false);
+  } catch (err) { $("authErr").textContent = err.message; }
+});
+
+function showMessage(text, isErr) { $("results").replaceChildren(el("div", "msg" + (isErr ? " err" : ""), text)); }
+
+function card(b) {
+  const c = el("article", "card");
+  c.appendChild(el("h3", "", b.title));
+  c.appendChild(el("div", "author", b.author));
+  const badges = el("div", "badges");
+  const ok = b.copies_available > 0;
+  if (b.state === "borrowed") badges.appendChild(el("span", "badge ok", "Borrowed \u2713"));
+  else if (b.state === "hold") badges.appendChild(el("span", "badge wait", "Hold placed \u00B7 #" + b.holdPos));
+  else badges.appendChild(el("span", "badge " + (ok ? "ok" : "wait"),
+    ok ? "Available now" + (b.copies_available > 1 ? " (" + b.copies_available + " copies)" : "") : "Checked out \u00B7 place a hold"));
+  if (b.audience) badges.appendChild(el("span", "badge", b.audience));
+  c.appendChild(badges);
+  if (b.why) c.appendChild(el("div", "why", b.why));
+  const actions = el("div", "actions");
+  const act = el("button", "", b.state === "borrowed" ? "Borrowed" : b.state === "hold" ? "Hold placed" : ok ? "Borrow" : "Place hold");
+  act.type = "button"; act.disabled = !!b.state;
+  act.addEventListener("click", () => (ok ? borrow(b, c) : hold(b, c)));
+  const more = el("button", "ghost", "More like this"); more.type = "button";
+  more.addEventListener("click", () => openSimilar(b, true));
+  actions.append(act, more);
+  c.appendChild(actions);
+  return c;
+}
+
+// Mutates the object shared with lastList so a later renderCards() reflects the new state.
+async function borrow(b, node) {
+  if (!me) { openAuth("login"); toast("Please log in to borrow books."); return; }
+  try {
+    const d = await api("/loans", { method: "POST", body: JSON.stringify({ book_id: b.id, branch: branchSel.value }) });
+    b.state = "borrowed"; b.copies_available = Math.max(0, b.copies_available - 1);
+    node.replaceWith(card(b)); toast(d.message);
+  } catch (err) { if (err.status === 401) openAuth("login"); toast(err.message); }
+}
+async function hold(b, node) {
+  if (!me) { openAuth("login"); toast("Please log in to place a hold."); return; }
+  try {
+    const d = await api("/holds", { method: "POST", body: JSON.stringify({ book_id: b.id }) });
+    b.state = "hold"; b.holdPos = d.position;
+    node.replaceWith(card(b)); toast(d.message);
+  } catch (err) { if (err.status === 401) openAuth("login"); toast(err.message); }
+}
+
+function loanRow(l, kind) {
+  const row = el("div", "row"), left = el("div");
+  left.appendChild(el("div", "t", l.title));
+  left.appendChild(el("div", "author", l.author));
+  const meta = el("div", "meta badges");
+  if (kind === "active") {
+    meta.appendChild(el("span", "badge " + (l.overdue ? "bad" : "ok"),
+      l.overdue ? "Overdue by " + l.days_overdue + " day" + (l.days_overdue === 1 ? "" : "s") : "Due " + fmt(l.due_at)));
+    meta.appendChild(el("span", "badge", l.branch));
+  } else if (kind === "history") {
+    meta.appendChild(el("span", "badge", "Returned " + fmt(l.returned_at)));
+  } else {
+    meta.appendChild(el("span", "badge " + (l.ready ? "ok" : "wait"), l.ready ? "Ready to borrow" : "#" + l.position + " in queue"));
+  }
+  left.appendChild(meta); row.appendChild(left);
+  if (kind === "active") {
+    const b = el("button", "small", "Return"); b.type = "button";
+    b.addEventListener("click", async () => {
+      try { await api("/loans/" + l.id + "/return", { method: "POST" }); toast("Returned \u201C" + l.title + "\u201D"); run(view, false); }
+      catch (err) { toast(err.message); }
+    });
+    row.appendChild(b);
+  } else if (kind === "hold") {
+    const box = el("div", "actions");
+    if (l.ready) {
+      const g = el("button", "small", "Borrow"); g.type = "button";
+      g.addEventListener("click", async () => {
+        try { const d = await api("/loans", { method: "POST", body: JSON.stringify({ book_id: l.book_id }) }); toast(d.message); run(view, false); }
+        catch (err) { toast(err.message); }
+      });
+      box.appendChild(g);
     }
-    return data;
+    const x = el("button", "ghost small", "Cancel hold"); x.type = "button";
+    x.addEventListener("click", async () => {
+      try { await api("/holds/" + l.id, { method: "DELETE" }); toast("Hold cancelled"); run(view, false); }
+      catch (err) { toast(err.message); }
+    });
+    box.appendChild(x); row.appendChild(box);
   }
+  return row;
+}
+function section(box, title, items, kind, empty) {
+  box.appendChild(el("h3", "", title));
+  if (!items.length) { box.appendChild(el("div", "author", empty)); return; }
+  items.forEach((i) => box.appendChild(loanRow(i, kind)));
+}
+async function loadLoans() {
+  const [active, holds, hist] = await Promise.all([
+    api("/loans/me?status=active"), api("/holds/me"), api("/loans/me?status=history")]);
+  const box = $("results"); box.replaceChildren();
+  section(box, "On loan (" + active.length + ")", active, "active", "Nothing borrowed right now.");
+  section(box, "Your holds", holds, "hold", "No holds.");
+  section(box, "Reading history", hist, "history", "No returned books yet.");
+}
 
-  function params(extra) {
-    const p = new URLSearchParams(extra || {});
-    if (branchSel.value) p.set("branch", branchSel.value);
-    if (audSel.value) p.set("audience", audSel.value);
-    return p.toString();
-  }
+function setHeading(text, canGoBack) { $("heading").textContent = text; $("backBtn").hidden = !canGoBack; }
 
-  let toastTimer;
-  function toast(msg) {
-    const t = $("toast"); t.textContent = msg; t.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3800);
-  }
-
-  // ---- Session / auth UI ----
-  function setSession(t, user) {
-    token = t; me = user;
-    try { localStorage.setItem("lib_token", t); } catch (e) {}
-    renderUser();
-  }
-  function clearSession() {
-    token = ""; me = null;
-    try { localStorage.removeItem("lib_token"); } catch (e) {}
-    renderUser();
-  }
-  function renderUser() {
-    const bar = $("userbar"); bar.replaceChildren();
-    if (me) {
-      bar.appendChild(el("span", "who", "Hi, " + me.name + (me.role === "admin" ? " (librarian)" : "")));
-      const loans = el("button", "ghost small", "My loans"); loans.type = "button";
-      loans.addEventListener("click", () => run({ type: "loans" }, true));
-      const out = el("button", "ghost small", "Log out"); out.type = "button";
-      out.addEventListener("click", logout);
-      bar.append(loans, out);
+async function run(v, pushBack) {
+  if (v.type === "loans" && !me) { openAuth("login"); return; }
+  if (pushBack && view) backTo = view;
+  view = v;
+  const seq = ++reqSeq;
+  const isLoans = v.type === "loans";
+  $("results").className = isLoans ? "list" : "grid";
+  showMessage("Loading\u2026");
+  const avail = !isLoans && onlyAvail.checked;
+  try {
+    if (v.type === "browse") {
+      setHeading("Browse the collection", false);
+      const list = await api("/books?" + params({ limit: 60 }, avail));
+      if (seq !== reqSeq) return;
+      lastList = list;
+    } else if (v.type === "search") {
+      setHeading("Results for \u201C" + v.q + "\u201D", true);
+      const list = await api("/search?" + params({ q: v.q, k: 12 }, avail));
+      if (seq !== reqSeq) return;
+      lastList = list;
+    } else if (v.type === "similar") {
+      setHeading("Because you liked " + v.title, true);
+      const list = await api("/similar/" + encodeURIComponent(v.id) + "?" + params({ k: 12 }, avail));
+      if (seq !== reqSeq) return;
+      lastList = list;
     } else {
-      const li = el("button", "ghost small", "Log in"); li.type = "button";
-      li.addEventListener("click", () => openAuth("login"));
-      const re = el("button", "small", "Register"); re.type = "button";
-      re.addEventListener("click", () => openAuth("register"));
-      bar.append(li, re);
-    }
-  }
-  async function logout() {
-    try { await api("/auth/logout", { method: "POST" }); } catch (e) {}
-    clearSession(); toast("Logged out");
-    history = []; run({ type: "browse" }, false);
-  }
-  function openAuth(mode) {
-    authMode = mode;
-    const reg = mode === "register";
-    $("authTitle").textContent = reg ? "Create your account" : "Log in";
-    $("authSubmit").textContent = reg ? "Register" : "Log in";
-    $("nameRow").hidden = !reg;
-    $("aPass").autocomplete = reg ? "new-password" : "current-password";
-    $("authSwitch").textContent = reg ? "Already have an account? Log in" : "New here? Create an account";
-    $("authErr").textContent = "";
-    if (!$("authDlg").open) $("authDlg").showModal();
-  }
-  $("authSwitch").addEventListener("click", (e) => { e.preventDefault(); openAuth(authMode === "login" ? "register" : "login"); });
-  $("authCancel").addEventListener("click", () => $("authDlg").close());
-  $("authForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const body = { email: $("aEmail").value.trim(), password: $("aPass").value };
-    if (authMode === "register") body.name = $("aName").value.trim();
-    $("authErr").textContent = "";
-    try {
-      const d = await api(authMode === "login" ? "/auth/login" : "/auth/register", { method: "POST", body: JSON.stringify(body) });
-      setSession(d.token, d.user);
-      $("authForm").reset(); $("authDlg").close();
-      toast("Welcome, " + d.user.name);
-      run(view, false);
-    } catch (err) { $("authErr").textContent = err.message; }
-  });
-
-  // ---- Book cards ----
-  function showMessage(text, isErr) { $("results").replaceChildren(el("div", "msg" + (isErr ? " err" : ""), text)); }
-
-  function renderCards() {
-    let list = lastList;
-    if (onlyAvail.checked) list = list.filter((b) => b.copies_available > 0);
-    if (!list.length) {
-      showMessage(onlyAvail.checked ? "Nothing available right now. Untick \"Available now only\" to see everything." : "No matches found. Try different words.");
+      setHeading("My loans & holds", true);
+      const snapshot = await Promise.all([
+        api("/loans/me?status=active"), api("/holds/me"), api("/loans/me?status=history")]);
+      if (seq !== reqSeq) return;
+      renderLoans(snapshot);
       return;
     }
-    $("results").replaceChildren(...list.map(card));
+    renderCards();
+  } catch (e) {
+    if (seq !== reqSeq) return;
+    showMessage(e.status ? e.message : "Couldn't reach the recommendation service. Is it running? (" + e.message + ")", true);
   }
+}
+function renderLoans([active, holds, hist]) {
+  const box = $("results"); box.replaceChildren();
+  section(box, "On loan (" + active.length + ")", active, "active", "Nothing borrowed right now.");
+  section(box, "Your holds", holds, "hold", "No holds.");
+  section(box, "Reading history", hist, "history", "No returned books yet.");
+}
+function renderCards() {
+  if (!lastList.length) { showMessage("No matches found. Try different words."); return; }
+  $("results").replaceChildren(...lastList.map(card));
+}
+function openSimilar(b, push) { run({ type: "similar", id: b.id, title: b.title }, push); }
 
-  function card(b) {
-    const c = el("article", "card");
-    c.appendChild(el("h3", "", b.title));
-    c.appendChild(el("div", "author", b.author));
-    const badges = el("div", "badges");
-    const ok = b.copies_available > 0;
-    if (b.state === "borrowed") badges.appendChild(el("span", "badge ok", "Borrowed \u2713"));
-    else if (b.state === "hold") badges.appendChild(el("span", "badge wait", "Hold placed \u00B7 #" + b.holdPos));
-    else badges.appendChild(el("span", "badge " + (ok ? "ok" : "wait"),
-      ok ? "Available now" + (b.copies_available > 1 ? " (" + b.copies_available + " copies)" : "") : "Checked out \u00B7 place a hold"));
-    if (b.audience) badges.appendChild(el("span", "badge", b.audience));
-    c.appendChild(badges);
-    if (b.why) c.appendChild(el("div", "why", b.why));
-    const actions = el("div", "actions");
-    const act = el("button", "", b.state === "borrowed" ? "Borrowed" : b.state === "hold" ? "Hold placed" : ok ? "Borrow" : "Place hold");
-    act.type = "button"; act.disabled = !!b.state;
-    act.addEventListener("click", () => (ok ? borrow(b, c) : hold(b, c)));
-    const more = el("button", "ghost", "More like this"); more.type = "button";
-    more.addEventListener("click", () => openSimilar(b, true));
-    actions.append(act, more);
-    c.appendChild(actions);
-    return c;
-  }
+$("searchForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if (q) run({ type: "search", q }, true);
+});
+document.querySelectorAll(".examples a").forEach((a) => a.addEventListener("click", () => {
+  $("q").value = a.dataset.q; run({ type: "search", q: a.dataset.q }, true);
+}));
+$("backBtn").addEventListener("click", () => run(backTo || { type: "browse" }, false));
+branchSel.addEventListener("change", () => run(view, false));
+audSel.addEventListener("change", () => run(view, false));
+onlyAvail.addEventListener("change", () => { if (view.type !== "loans") run(view, false); });
 
-  async function borrow(b, node) {
-    if (!me) { openAuth("login"); toast("Please log in to borrow books."); return; }
-    try {
-      const d = await api("/loans", { method: "POST", body: JSON.stringify({ book_id: b.id, branch: branchSel.value }) });
-      b.state = "borrowed"; b.copies_available = Math.max(0, b.copies_available - 1);
-      node.replaceWith(card(b)); toast(d.message);
-    } catch (err) { if (err.status === 401) openAuth("login"); toast(err.message); }
-  }
-  async function hold(b, node) {
-    if (!me) { openAuth("login"); toast("Please log in to place a hold."); return; }
-    try {
-      const d = await api("/holds", { method: "POST", body: JSON.stringify({ book_id: b.id }) });
-      b.state = "hold"; b.holdPos = d.position;
-      node.replaceWith(card(b)); toast(d.message);
-    } catch (err) { if (err.status === 401) openAuth("login"); toast(err.message); }
-  }
-
-  // ---- My loans view ----
-  function loanRow(l, kind) {
-    const row = el("div", "row"), left = el("div");
-    left.appendChild(el("div", "t", l.title));
-    left.appendChild(el("div", "author", l.author));
-    const meta = el("div", "meta badges");
-    if (kind === "active") {
-      meta.appendChild(el("span", "badge " + (l.overdue ? "bad" : "ok"),
-        l.overdue ? "Overdue by " + l.days_overdue + " day" + (l.days_overdue === 1 ? "" : "s") : "Due " + fmt(l.due_at)));
-      meta.appendChild(el("span", "badge", l.branch));
-    } else if (kind === "history") {
-      meta.appendChild(el("span", "badge", "Returned " + fmt(l.returned_at)));
-    } else {
-      meta.appendChild(el("span", "badge " + (l.ready ? "ok" : "wait"), l.ready ? "Ready to borrow" : "#" + l.position + " in queue"));
-    }
-    left.appendChild(meta); row.appendChild(left);
-    if (kind === "active") {
-      const b = el("button", "small", "Return"); b.type = "button";
-      b.addEventListener("click", async () => {
-        try { await api("/loans/" + l.id + "/return", { method: "POST" }); toast("Returned \u201C" + l.title + "\u201D"); run(view, false); }
-        catch (err) { toast(err.message); }
-      });
-      row.appendChild(b);
-    } else if (kind === "hold") {
-      const box = el("div", "actions");
-      if (l.ready) {
-        const g = el("button", "small", "Borrow"); g.type = "button";
-        g.addEventListener("click", async () => {
-          try { const d = await api("/loans", { method: "POST", body: JSON.stringify({ book_id: l.book_id }) }); toast(d.message); run(view, false); }
-          catch (err) { toast(err.message); }
-        });
-        box.appendChild(g);
-      }
-      const x = el("button", "ghost small", "Cancel hold"); x.type = "button";
-      x.addEventListener("click", async () => {
-        try { await api("/holds/" + l.id, { method: "DELETE" }); toast("Hold cancelled"); run(view, false); }
-        catch (err) { toast(err.message); }
-      });
-      box.appendChild(x); row.appendChild(box);
-    }
-    return row;
-  }
-  function section(box, title, items, kind, empty) {
-    box.appendChild(el("h3", "", title));
-    if (!items.length) { box.appendChild(el("div", "author", empty)); return; }
-    items.forEach((i) => box.appendChild(loanRow(i, kind)));
-  }
-  async function loadLoans() {
-    const [active, holds, hist] = await Promise.all([
-      api("/loans/me?status=active"), api("/holds/me"), api("/loans/me?status=history")]);
-    const box = $("results"); box.replaceChildren();
-    section(box, "On loan (" + active.length + ")", active, "active", "Nothing borrowed right now.");
-    section(box, "Your holds", holds, "hold", "No holds.");
-    section(box, "Reading history", hist, "history", "No returned books yet.");
-  }
-
-  // ---- Views ----
-  function setHeading(text, canGoBack) { $("heading").textContent = text; $("backBtn").hidden = !canGoBack; }
-
-  async function run(v, pushHistory) {
-    if (v.type === "loans" && !me) { openAuth("login"); return; }
-    if (pushHistory && view) history.push(view);
-    view = v;
-    $("results").className = v.type === "loans" ? "list" : "grid";
-    showMessage("Loading\u2026");
-    try {
-      if (v.type === "browse") {
-        setHeading("Browse the collection", false);
-        lastList = await api("/books?" + params({ limit: 60 }));
-      } else if (v.type === "search") {
-        setHeading("Results for \u201C" + v.q + "\u201D", true);
-        lastList = await api("/search?" + params({ q: v.q, k: 12 }));
-      } else if (v.type === "similar") {
-        setHeading("Because you liked " + v.title, true);
-        lastList = await api("/similar/" + encodeURIComponent(v.id) + "?" + params({ k: 12 }));
-      } else {
-        setHeading("My loans & holds", true);
-        await loadLoans(); return;
-      }
-      renderCards();
-    } catch (e) {
-      showMessage(e.status ? e.message : "Couldn't reach the recommendation service. Is it running? (" + e.message + ")", true);
-    }
-  }
-  function openSimilar(b, push) { run({ type: "similar", id: b.id, title: b.title }, push); }
-
-  $("searchForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const q = $("q").value.trim();
-    if (q) run({ type: "search", q }, true);
-  });
-  document.querySelectorAll(".examples a").forEach((a) => a.addEventListener("click", () => {
-    $("q").value = a.dataset.q; run({ type: "search", q: a.dataset.q }, true);
-  }));
-  $("backBtn").addEventListener("click", () => run(history.pop() || { type: "browse" }, false));
-  branchSel.addEventListener("change", () => run(view, false));
-  audSel.addEventListener("change", () => run(view, false));
-  onlyAvail.addEventListener("change", () => { if (view.type !== "loans") renderCards(); });
-
-  // ---- Start ----
-  (async function start() {
-    try {
-      (await api("/branches")).forEach((b) => {
-        const o = el("option", "", b); o.value = b; branchSel.appendChild(o);
-      });
-    } catch (e) {}
-    if (token) { try { me = await api("/auth/me"); } catch (e) { clearSession(); } }
-    renderUser();
-    run({ type: "browse" }, false);
-  })();
+(async function start() {
+  try {
+    (await api("/branches")).forEach((b) => {
+      const o = el("option", "", b); o.value = b; branchSel.appendChild(o);
+    });
+  } catch (e) {}
+  if (token) { try { me = await api("/auth/me"); } catch (e) { clearSession(); } }
+  renderUser();
+  run({ type: "browse" }, false);
+})();
 </script>
 </body>
 </html>
